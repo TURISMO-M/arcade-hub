@@ -1,12 +1,12 @@
 {
-  "projectId": "gen-lang-client-0612191686",
-  "appId": "1:988921681563:web:c6f8781e984cba13a0983e",
-  "apiKey": "AIzaSyDkY8P8Y-3iByRF-uszmEvP58R6fvwMC5I",
-  "authDomain": "gen-lang-client-0612191686.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-arcadehub-4e0f1ca5-3d7b-4ea3-9141-8adacb095266",
-  "storageBucket": "gen-lang-client-0612191686.firebasestorage.app",
-  "messagingSenderId": "988921681563",
+  "projectId": "tyrexo",
+  "appId": "1:182739484828:web:5e1837a28061961c24ed59",
+  "apiKey": "AIzaSyCF4Dt_SGY3AuCrvpnOKFq_0iubJregeTY",
+  "authDomain": "tyrexo.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-arcadehub-f9ad4c28-9fcf-45dc-99a8-9817ac0346a7",
+  "storageBucket": "tyrexo.firebasestorage.app",
+  "messagingSenderId": "182739484828",
   "measurementId": "",
-  "oAuthClientId": "988921681563-4o2m7ja6kfqq94u1vqopkbikvqa15pg4.apps.googleusercontent.com",
+  "oAuthClientId": "182739484828-nt8ld9h8n7gmfia34iq5njlpe09hl152.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
