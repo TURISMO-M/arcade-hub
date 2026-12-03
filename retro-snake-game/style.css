@@ -88,6 +88,13 @@ body.dark-theme::after {
     align-items: center;
 }
 
+.back-arrow-icon {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    display: block;
+}
+
 /* Top-Center Header Banner (Non-button Text Display) */
 .user-badge-header {
     position: absolute;

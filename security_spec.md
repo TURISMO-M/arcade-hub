@@ -5,7 +5,7 @@
 2. `/users` cannot be listed by any client (`allow list: if false`).
 3. A `ScoreEntry` document at `/scores/{userId}` can only be created, updated, or deleted by the authenticated, email-verified user whose `request.auth.uid == userId`.
 4. Score updates cannot decrease an existing high score (`incoming().score >= existing().score`), cannot exceed `1000000`, and cannot spoof `uid`.
-5. `list` queries on `/scores` enforce `resource.data.score is int && resource.data.score >= 0` in the rule itself, paired with client-side `where('score', '>=', 0)` + `orderBy('score', 'desc')` + `limit(5)`.
+5. `list` queries on `/scores` enforce `resource.data.score >= 0` in the rule itself (while `create`/`update` strictly enforce `score is int && score >= 0 && score <= 1000000`), paired with client-side `where('score', '>=', 0)` + `orderBy('score', 'desc')` + `limit(5)`.
 6. All unknown collections/paths are denied by default (`match /{document=**} { allow read, write: if false; }`).
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Expected: PERMISSION_DENIED)

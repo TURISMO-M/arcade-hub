@@ -97,8 +97,7 @@ service cloud.firestore {
       allow get: if isValidId(userId)
         && (isOwner(userId) || (resource != null && existing().score is int && existing().score >= 0));
 
-      allow list: if existing().score is int
-        && existing().score >= 0;
+      allow list: if existing().score >= 0;
 
       allow create: if isVerifiedUser()
         && isValidId(userId)

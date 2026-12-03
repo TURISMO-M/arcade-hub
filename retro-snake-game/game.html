@@ -223,9 +223,12 @@
         });
 
         async function fetchGlobalScores() {
-            if (!fbClient) return;
             leaderboardList.innerHTML = '<div class="leaderboard-itemLoading">Loading...</div>';
             try {
+                if (!fbClient) {
+                    fbClient = await window.initSnakeFirebase();
+                    auth = fbClient.auth;
+                }
                 const players = await fbClient.getTopScores(5);
                 leaderboardList.innerHTML = "";
 

@@ -156,9 +156,9 @@
         const settingsAuthActions = document.getElementById('settings-auth-actions');
         const accountSettingsBlock = document.getElementById('account-settings-block');
 
-        (async function initApp() {
-            const fb = await window.initSnakeFirebase();
-            const auth = fb.auth;
+        (function initApp() {
+            let fb = null;
+            let auth = null;
             let unsubscribeBest = null;
             let deleteConfirmArmed = false;
             let deleteResetTimer = null;
@@ -171,134 +171,12 @@
                 accountStatus.textContent = msg;
             }
 
-            loginBtn.addEventListener('click', () => {
-                fb.signInWithGoogle().catch(err => {
-                    console.error("Authentication Error:", err.message);
-                });
-            });
-
-            logoutBtn.addEventListener('click', () => {
-                fb.signOutUser().then(() => {
-                    localStorage.removeItem('snake_personal_best');
-                    window.location.reload();
-                });
-            });
-
-            deleteAccountBtn.addEventListener('click', async () => {
-                const user = auth.currentUser;
-                if (!user) return;
-
-                if (!deleteConfirmArmed) {
-                    deleteConfirmArmed = true;
-                    deleteAccountBtn.textContent = "Tap again to confirm delete";
-                    showAccountStatus("This permanently deletes your profile & scores.", true);
-                    clearTimeout(deleteResetTimer);
-                    deleteResetTimer = setTimeout(() => {
-                        deleteConfirmArmed = false;
-                        deleteAccountBtn.textContent = "Delete Snake Account";
-                    }, 4000);
-                    return;
-                }
-
-                clearTimeout(deleteResetTimer);
-                deleteConfirmArmed = false;
-                deleteAccountBtn.disabled = true;
-
-                try {
-                    await fb.deleteUserAccountData(user.uid);
-                    localStorage.removeItem('snake_personal_best');
-                    await fb.signOutUser();
-                    window.location.reload();
-                } catch (err) {
-                    deleteAccountBtn.disabled = false;
-                    deleteAccountBtn.textContent = "Delete Snake Account";
-                    showAccountStatus("Error deleting account.", true);
-                    console.error(err);
-                }
-            });
-
-            fb.onAuthChange(async user => {
-                if (unsubscribeBest) {
-                    unsubscribeBest();
-                    unsubscribeBest = null;
-                }
-
-                if (user) {
-                    loginBtn.style.display = 'none';
-                    playerProfile.style.display = 'block';
-                    settingsAuthActions.style.display = 'block';
-                    accountSettingsBlock.style.display = 'block';
-
-                    try {
-                        const profile = await fb.getUserProfile(user.uid);
-                        if (!profile || !profile.username) {
-                            document.getElementById('setup-display-name').value = user.displayName || '';
-                            setupStatus.textContent = '';
-                            accountSetupModal.style.display = 'flex';
-                        } else {
-                            updateProfileUI(profile.displayName, profile.username);
-                        }
-                    } catch (err) {
-                        console.error("Failed to load user profile:", err);
-                    }
-
-                    unsubscribeBest = fb.subscribePersonalBest(user.uid, record => {
-                        localStorage.setItem('snake_personal_best', record);
-                        personalBestText.innerText = "Best Score: " + record;
-                    });
-                } else {
-                    loginBtn.style.display = 'block';
-                    playerProfile.style.display = 'none';
-                    userBadge.style.display = 'none';
-                    userBadge.innerText = '';
-                    settingsAuthActions.style.display = 'none';
-                    accountSettingsBlock.style.display = 'none';
-                    accountSetupModal.style.display = 'none';
-                }
-            });
-
-            document.getElementById('save-profile-btn').addEventListener('click', async () => {
-                const nameVal = document.getElementById('setup-display-name').value.trim();
-                const usernameVal = document.getElementById('setup-username').value.trim();
-                const user = auth.currentUser;
-
-                if (!nameVal || !usernameVal) {
-                    setupStatus.textContent = "Please fill in both Name and Username.";
-                    return;
-                }
-
-                if (user) {
-                    try {
-                        setupStatus.textContent = '';
-                        const saved = await fb.createUserProfile(user.uid, nameVal, usernameVal);
-                        accountSetupModal.style.display = 'none';
-                        updateProfileUI(saved.displayName, saved.username);
-                    } catch (err) {
-                        setupStatus.textContent = err.message || "Failed to create profile.";
-                    }
-                }
-            });
-
-            document.getElementById('save-account-btn').addEventListener('click', async () => {
-                const nameVal = document.getElementById('edit-display-name').value.trim();
-                const usernameVal = document.getElementById('edit-username').value.trim();
-                const user = auth.currentUser;
-
-                if (!nameVal || !usernameVal) {
-                    showAccountStatus("Name and Username cannot be empty.", true);
-                    return;
-                }
-
-                if (user) {
-                    try {
-                        const updated = await fb.updateUserProfile(user.uid, nameVal, usernameVal);
-                        updateProfileUI(updated.displayName, updated.username);
-                        showAccountStatus("Account details updated!", false);
-                    } catch (err) {
-                        showAccountStatus(err.message || "Update failed.", true);
-                    }
-                }
-            });
+            async function ensureFirebase() {
+                if (fb) return fb;
+                fb = await window.initSnakeFirebase();
+                auth = fb.auth;
+                return fb;
+            }
 
             function updateProfileUI(displayName, username) {
                 playerName.innerText = displayName;
@@ -314,7 +192,8 @@
                 leaderboardList.innerHTML = '<div class="leaderboard-itemLoading">Fetching live records...</div>';
 
                 try {
-                    const players = await fb.getTopScores(5);
+                    const client = await ensureFirebase();
+                    const players = await client.getTopScores(5);
                     leaderboardList.innerHTML = "";
                     if (players.length === 0) {
                         leaderboardList.innerHTML = '<div class="leaderboard-itemLoading">No scores uploaded yet!</div>';
@@ -323,7 +202,7 @@
                     players.forEach((player, index) => {
                         const item = document.createElement("div");
                         item.className = "leaderboard-item";
-                        if (auth.currentUser && player.uid === auth.currentUser.uid) {
+                        if (client.auth.currentUser && player.uid === client.auth.currentUser.uid) {
                             item.classList.add("current-player");
                         }
                         const nameSpan = document.createElement("span");
@@ -343,6 +222,148 @@
             document.getElementById('hub-leaderboard-btn').addEventListener('click', showLeaderboard);
             document.getElementById('close-leaderboard-btn').addEventListener('click', () => {
                 leaderboardMenu.style.display = "none";
+            });
+
+            loginBtn.addEventListener('click', async () => {
+                try {
+                    const client = await ensureFirebase();
+                    await client.signInWithGoogle();
+                } catch (err) {
+                    console.error("Authentication Error:", err.message || err);
+                }
+            });
+
+            logoutBtn.addEventListener('click', async () => {
+                try {
+                    const client = await ensureFirebase();
+                    await client.signOutUser();
+                } finally {
+                    localStorage.removeItem('snake_personal_best');
+                    window.location.reload();
+                }
+            });
+
+            deleteAccountBtn.addEventListener('click', async () => {
+                const client = await ensureFirebase();
+                const user = client.auth.currentUser;
+                if (!user) return;
+
+                if (!deleteConfirmArmed) {
+                    deleteConfirmArmed = true;
+                    deleteAccountBtn.textContent = "Tap again to confirm delete";
+                    showAccountStatus("This permanently deletes your profile & scores.", true);
+                    clearTimeout(deleteResetTimer);
+                    deleteResetTimer = setTimeout(() => {
+                        deleteConfirmArmed = false;
+                        deleteAccountBtn.textContent = "Delete Snake Account";
+                    }, 4000);
+                    return;
+                }
+
+                clearTimeout(deleteResetTimer);
+                deleteConfirmArmed = false;
+                deleteAccountBtn.disabled = true;
+
+                try {
+                    await client.deleteUserAccountData(user.uid);
+                    localStorage.removeItem('snake_personal_best');
+                    await client.signOutUser();
+                    window.location.reload();
+                } catch (err) {
+                    deleteAccountBtn.disabled = false;
+                    deleteAccountBtn.textContent = "Delete Snake Account";
+                    showAccountStatus("Error deleting account.", true);
+                    console.error(err);
+                }
+            });
+
+            document.getElementById('save-profile-btn').addEventListener('click', async () => {
+                const nameVal = document.getElementById('setup-display-name').value.trim();
+                const usernameVal = document.getElementById('setup-username').value.trim();
+                const client = await ensureFirebase();
+                const user = client.auth.currentUser;
+
+                if (!nameVal || !usernameVal) {
+                    setupStatus.textContent = "Please fill in both Name and Username.";
+                    return;
+                }
+
+                if (user) {
+                    try {
+                        setupStatus.textContent = '';
+                        const saved = await client.createUserProfile(user.uid, nameVal, usernameVal);
+                        accountSetupModal.style.display = 'none';
+                        updateProfileUI(saved.displayName, saved.username);
+                    } catch (err) {
+                        setupStatus.textContent = err.message || "Failed to create profile.";
+                    }
+                }
+            });
+
+            document.getElementById('save-account-btn').addEventListener('click', async () => {
+                const nameVal = document.getElementById('edit-display-name').value.trim();
+                const usernameVal = document.getElementById('edit-username').value.trim();
+                const client = await ensureFirebase();
+                const user = client.auth.currentUser;
+
+                if (!nameVal || !usernameVal) {
+                    showAccountStatus("Name and Username cannot be empty.", true);
+                    return;
+                }
+
+                if (user) {
+                    try {
+                        const updated = await client.updateUserProfile(user.uid, nameVal, usernameVal);
+                        updateProfileUI(updated.displayName, updated.username);
+                        showAccountStatus("Account details updated!", false);
+                    } catch (err) {
+                        showAccountStatus(err.message || "Update failed.", true);
+                    }
+                }
+            });
+
+            ensureFirebase().then(client => {
+                client.onAuthChange(async user => {
+                    if (unsubscribeBest) {
+                        unsubscribeBest();
+                        unsubscribeBest = null;
+                    }
+
+                    if (user) {
+                        loginBtn.style.display = 'none';
+                        playerProfile.style.display = 'block';
+                        settingsAuthActions.style.display = 'block';
+                        accountSettingsBlock.style.display = 'block';
+
+                        try {
+                            const profile = await client.getUserProfile(user.uid);
+                            if (!profile || !profile.username) {
+                                document.getElementById('setup-display-name').value = user.displayName || '';
+                                setupStatus.textContent = '';
+                                accountSetupModal.style.display = 'flex';
+                            } else {
+                                updateProfileUI(profile.displayName, profile.username);
+                            }
+                        } catch (err) {
+                            console.error("Failed to load user profile:", err);
+                        }
+
+                        unsubscribeBest = client.subscribePersonalBest(user.uid, record => {
+                            localStorage.setItem('snake_personal_best', record);
+                            personalBestText.innerText = "Best Score: " + record;
+                        });
+                    } else {
+                        loginBtn.style.display = 'block';
+                        playerProfile.style.display = 'none';
+                        userBadge.style.display = 'none';
+                        userBadge.innerText = '';
+                        settingsAuthActions.style.display = 'none';
+                        accountSettingsBlock.style.display = 'none';
+                        accountSetupModal.style.display = 'none';
+                    }
+                });
+            }).catch(err => {
+                console.error("Firebase initialization failed:", err);
             });
         })();
 

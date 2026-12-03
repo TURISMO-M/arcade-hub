@@ -36,28 +36,34 @@
   }
 
   async function loadFirebaseConfig() {
-    try {
-      const res = await fetch('/firebase-applet-config.json', { cache: 'no-store' });
-      if (res.ok) {
-        const cfg = await res.json();
-        if (cfg && cfg.apiKey && cfg.projectId && cfg.projectId !== 'remixed-project-id') {
-          return cfg;
+    var configUrls = ['/firebase-applet-config.json', '../firebase-applet-config.json'];
+    for (var i = 0; i < configUrls.length; i++) {
+      try {
+        const res = await fetch(configUrls[i], { cache: 'no-store' });
+        if (res.ok) {
+          const cfg = await res.json();
+          if (cfg && cfg.apiKey && cfg.projectId && cfg.projectId !== 'remixed-project-id') {
+            return cfg;
+          }
         }
+      } catch (e) {
+        // Try next URL
       }
-    } catch (e) {
-      // Fallback to /api/firebase-config
     }
 
-    try {
-      const res = await fetch('/api/firebase-config', { cache: 'no-store' });
-      if (res.ok) {
-        const payload = await res.json();
-        if (payload && payload.configured && payload.config) {
-          return payload.config;
+    var apiUrls = ['/api/firebase-config', '../api/firebase-config'];
+    for (var j = 0; j < apiUrls.length; j++) {
+      try {
+        const res = await fetch(apiUrls[j], { cache: 'no-store' });
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload && payload.configured && payload.config) {
+            return payload.config;
+          }
         }
+      } catch (e) {
+        // Try next API URL
       }
-    } catch (e) {
-      // No config available
     }
 
     return null;
@@ -69,10 +75,11 @@
     if (initPromise) return initPromise;
 
     initPromise = (async () => {
-      const config = await loadFirebaseConfig();
-      if (!config) {
-        throw new Error('Firebase configuration not found. Please configure firebase-applet-config.json.');
-      }
+      try {
+        const config = await loadFirebaseConfig();
+        if (!config) {
+          throw new Error('Firebase configuration not found. Please configure firebase-applet-config.json.');
+        }
 
       const [appMod, authMod, fsMod] = await Promise.all([
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
@@ -357,6 +364,10 @@
         saveBestScore: saveBestScore,
         getTopScores: getTopScores
       };
+      } catch (err) {
+        initPromise = null;
+        throw err;
+      }
     })();
 
     return initPromise;
